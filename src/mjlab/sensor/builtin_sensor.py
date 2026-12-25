@@ -163,9 +163,9 @@ _SENSORS_ALLOWING_REF = {
   "framezaxis",
   "framelinvel",
   "frameangvel",
-  "framelinacc",
-  "frameangacc",
 }
+# framelinacc and frameangacc are not in this set: MuJoCo always reports them in the
+# world frame.
 
 
 @dataclass

@@ -207,6 +207,18 @@ def test_error_on_invalid_ref():
     )
 
 
+@pytest.mark.parametrize("sensor_type", ["framelinacc", "frameangacc"])
+def test_error_on_ref_for_frame_acceleration(sensor_type):
+  """MuJoCo has no reference frame for frame accelerations, so ref is rejected."""
+  with pytest.raises(ValueError, match="does not support ref specification"):
+    BuiltinSensorCfg(
+      name="invalid_sensor",
+      sensor_type=sensor_type,
+      obj=ObjRef(type="body", name="base", entity="robot"),
+      ref=ObjRef(type="body", name="base", entity="robot"),
+    )
+
+
 def test_error_on_missing_obj():
   """Verify ValueError is raised when obj is not provided for required sensor type."""
   with pytest.raises(ValueError, match="requires obj with type='joint'"):

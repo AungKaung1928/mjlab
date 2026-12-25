@@ -144,6 +144,9 @@ Fixed
   elements when ``EntityCfg.sort_actuators=True``. Contribution by @saikishor.
 - Pinhole ray patterns created from an intrinsic matrix now respect both focal
   lengths and an off-center principal point.
+- ``BuiltinSensorCfg`` now rejects ``ref`` for ``framelinacc`` and ``frameangacc``.
+  MuJoCo has no reference frame for these two sensors, so the setting was silently
+  ignored and the acceleration stayed in the world frame.
 - Observations no longer read sensor data cached before the ``forward()`` at the
   end of ``step()``, which made contact observations depend on whether another
   environment reset that step. The simulation now invalidates sensor caches
