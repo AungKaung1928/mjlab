@@ -217,6 +217,11 @@ Fixed
 - ``distribution="gaussian"`` domain randomization now draws an independent value per
   environment. ``sample_gaussian`` ignored its ``size`` argument when ``mean``/``std``
   were tensors, so every environment received the same sample :issue:`1168`.
+- Heightfield terrains no longer lose a cell when a length is a whole number of
+  cells. ``int(0.3 / 0.1)`` is 2, so sub-terrain sizes, border widths, platform
+  widths and obstacle widths such as 0.3, 0.7, 1.2 or 2.4 m at the default 0.1 m
+  resolution came out one cell short. The ``discrete_obstacles`` preset placed
+  0.2 m obstacles although its ``obstacle_width_range`` starts at 0.3 m.
 - ``FlatPatchSamplingCfg(patch_radius=0)`` no longer collapses every patch to the
   sub-terrain center. The edge-exclusion mask sliced ``arr[-0:]``, which is
   ``arr[0:]``, so it cleared the entire valid mask :issue:`1171`.

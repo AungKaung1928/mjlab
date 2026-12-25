@@ -7,6 +7,10 @@ import numpy as np
 import pytest
 
 from mjlab.terrains.config import ALL_TERRAIN_PRESETS
+from mjlab.terrains.heightfield_terrains import (
+  HfDiscreteObstaclesTerrainCfg,
+  HfRandomUniformTerrainCfg,
+)
 from mjlab.terrains.primitive_terrains import (
   _MIN_BORDER_HEIGHT,
   BoxInvertedPyramidStairsTerrainCfg,
@@ -208,3 +212,50 @@ def test_heightfield_rows_run_along_y(preset_name):
   assert out.flat_patches is not None
   x, y = out.flat_patches["init"][:, 0], out.flat_patches["init"][:, 1]
   assert np.all((x >= 0) & (x <= size[0]) & (y >= 0) & (y <= size[1]))
+
+
+def _hfield_heights(cfg: SubTerrainCfg) -> np.ndarray:
+  """Generate a heightfield sub-terrain and return its (nrow, ncol) heights."""
+  spec = mujoco.MjSpec()
+  spec.worldbody.add_body(name="terrain")
+  out = cfg.function(difficulty=1.0, spec=spec, rng=np.random.default_rng(0))
+  hfield = next(g.hfield for g in out.geometries if g.hfield is not None)
+  return np.array(hfield.userdata).reshape(hfield.nrow, hfield.ncol)
+
+
+@pytest.mark.parametrize("width", [0.3, 0.7, 1.2])
+def test_discrete_obstacle_spans_its_configured_width(width):
+  """A width that is a whole number of cells keeps all of them. Truncating
+  0.3 / 0.1 == 2.9999999999999996 used to make the obstacle one cell narrower."""
+  cfg = HfDiscreteObstaclesTerrainCfg(
+    size=(8.0, 8.0),
+    obstacle_width_range=(width, width),
+    obstacle_height_range=(0.1, 0.1),
+    obstacle_height_mode="fixed",
+    square_obstacles=True,
+    num_obstacles=1,
+    platform_width=0.0,
+  )
+  raised = _hfield_heights(cfg) > 0
+  num_cells = round(width / cfg.horizontal_scale)
+  assert raised.any(axis=0).sum() == num_cells
+  assert raised.any(axis=1).sum() == num_cells
+
+
+def test_heightfield_size_keeps_whole_cells():
+  """A sub-terrain size that is a whole number of cells is not truncated:
+  2.4 / 0.1 == 23.999999999999996."""
+  cfg = HfRandomUniformTerrainCfg(
+    size=(2.4, 2.4), noise_range=(0.05, 0.1), noise_step=0.01
+  )
+  assert _hfield_heights(cfg).shape == (24, 24)
+
+
+def test_heightfield_border_keeps_whole_cells():
+  """A border width that is a whole number of cells is not truncated."""
+  cfg = HfRandomUniformTerrainCfg(
+    size=(8.0, 8.0), noise_range=(0.05, 0.1), noise_step=0.01, border_width=0.3
+  )
+  heights = _hfield_heights(cfg)
+  # The border is the only part at the lowest height: 3 cells on each side.
+  assert np.count_nonzero(heights[40] == 0) == 6

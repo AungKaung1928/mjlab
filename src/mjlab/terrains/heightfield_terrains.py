@@ -36,6 +36,15 @@ _MIN_HFIELD_HEIGHT = 1e-3
 _COLOR_SCALE = 0.75
 
 
+def _num_cells(length: float, cell_size: float) -> int:
+  """Number of whole cells of ``cell_size`` that fit in ``length``.
+
+  ``int(length / cell_size)`` alone drops a cell whenever the quotient lands just
+  below an integer, e.g. ``0.3 / 0.1 == 2.9999999999999996``.
+  """
+  return int(length / cell_size + 1e-9)
+
+
 def color_by_height(
   spec: mujoco.MjSpec,
   noise: np.ndarray,
@@ -250,9 +259,9 @@ class HfPyramidSlopedTerrainCfg(SubTerrainCfg):
         f"({self.horizontal_scale})"
       )
 
-    border_pixels = int(self.border_width / self.horizontal_scale)
-    width_pixels = int(self.size[0] / self.horizontal_scale)
-    length_pixels = int(self.size[1] / self.horizontal_scale)
+    border_pixels = _num_cells(self.border_width, self.horizontal_scale)
+    width_pixels = _num_cells(self.size[0], self.horizontal_scale)
+    length_pixels = _num_cells(self.size[1], self.horizontal_scale)
 
     inner_width_pixels = width_pixels - 2 * border_pixels
     inner_length_pixels = length_pixels - 2 * border_pixels
@@ -279,7 +288,7 @@ class HfPyramidSlopedTerrainCfg(SubTerrainCfg):
 
       hf_raw = height_max * xx * yy
 
-      platform_width = int(self.platform_width / self.horizontal_scale / 2)
+      platform_width = _num_cells(self.platform_width, 2 * self.horizontal_scale)
       x_pf = inner_width_pixels // 2 - platform_width
       y_pf = inner_length_pixels // 2 - platform_width
       z_pf = hf_raw[x_pf, y_pf] if x_pf >= 0 and y_pf >= 0 else 0
@@ -307,7 +316,7 @@ class HfPyramidSlopedTerrainCfg(SubTerrainCfg):
 
       hf_raw = height_max * xx * yy
 
-      platform_width = int(self.platform_width / self.horizontal_scale / 2)
+      platform_width = _num_cells(self.platform_width, 2 * self.horizontal_scale)
       x_pf = width_pixels // 2 - platform_width
       y_pf = length_pixels // 2 - platform_width
       z_pf = hf_raw[x_pf, y_pf]
@@ -437,9 +446,9 @@ class HfRandomUniformTerrainCfg(SubTerrainCfg):
     else:
       downsampled_scale = self.downsampled_scale
 
-    border_pixels = int(self.border_width / self.horizontal_scale)
-    width_pixels = int(self.size[0] / self.horizontal_scale)
-    length_pixels = int(self.size[1] / self.horizontal_scale)
+    border_pixels = _num_cells(self.border_width, self.horizontal_scale)
+    width_pixels = _num_cells(self.size[0], self.horizontal_scale)
+    length_pixels = _num_cells(self.size[1], self.horizontal_scale)
 
     noise = np.zeros((width_pixels, length_pixels), dtype=np.int16)
 
@@ -451,8 +460,8 @@ class HfRandomUniformTerrainCfg(SubTerrainCfg):
         inner_length_pixels * self.horizontal_scale,
       )
 
-      width_downsampled = int(inner_size[0] / downsampled_scale)
-      length_downsampled = int(inner_size[1] / downsampled_scale)
+      width_downsampled = _num_cells(inner_size[0], downsampled_scale)
+      length_downsampled = _num_cells(inner_size[1], downsampled_scale)
 
       height_min = int(noise_lo / self.vertical_scale)
       height_max = int(noise_hi / self.vertical_scale)
@@ -476,8 +485,8 @@ class HfRandomUniformTerrainCfg(SubTerrainCfg):
         border_pixels : -border_pixels if border_pixels else length_pixels,
       ] = np.rint(z_upsampled).astype(np.int16)
     else:
-      width_downsampled = int(self.size[0] / downsampled_scale)
-      length_downsampled = int(self.size[1] / downsampled_scale)
+      width_downsampled = _num_cells(self.size[0], downsampled_scale)
+      length_downsampled = _num_cells(self.size[1], downsampled_scale)
       height_min = int(noise_lo / self.vertical_scale)
       height_max = int(noise_hi / self.vertical_scale)
       height_step = int(self.noise_step / self.vertical_scale)
@@ -586,9 +595,9 @@ class HfWaveTerrainCfg(SubTerrainCfg):
       self.amplitude_range[1] - self.amplitude_range[0]
     )
 
-    border_pixels = int(self.border_width / self.horizontal_scale)
-    width_pixels = int(self.size[0] / self.horizontal_scale)
-    length_pixels = int(self.size[1] / self.horizontal_scale)
+    border_pixels = _num_cells(self.border_width, self.horizontal_scale)
+    width_pixels = _num_cells(self.size[0], self.horizontal_scale)
+    length_pixels = _num_cells(self.size[1], self.horizontal_scale)
 
     noise = np.zeros((width_pixels, length_pixels), dtype=np.int16)
 
@@ -732,14 +741,14 @@ class HfDiscreteObstaclesTerrainCfg(SubTerrainCfg):
       self.obstacle_height_range[1] - self.obstacle_height_range[0]
     )
 
-    border_pixels = int(self.border_width / self.horizontal_scale)
-    width_pixels = int(self.size[0] / self.horizontal_scale)
-    length_pixels = int(self.size[1] / self.horizontal_scale)
+    border_pixels = _num_cells(self.border_width, self.horizontal_scale)
+    width_pixels = _num_cells(self.size[0], self.horizontal_scale)
+    length_pixels = _num_cells(self.size[1], self.horizontal_scale)
 
     obs_h = int(obs_height / self.vertical_scale)
-    obs_width_min = int(self.obstacle_width_range[0] / self.horizontal_scale)
-    obs_width_max = int(self.obstacle_width_range[1] / self.horizontal_scale)
-    platform_pixels = int(self.platform_width / self.horizontal_scale)
+    obs_width_min = _num_cells(self.obstacle_width_range[0], self.horizontal_scale)
+    obs_width_max = _num_cells(self.obstacle_width_range[1], self.horizontal_scale)
+    platform_pixels = _num_cells(self.platform_width, self.horizontal_scale)
 
     if border_pixels > 0:
       inner_width_pixels = width_pixels - 2 * border_pixels
@@ -895,9 +904,9 @@ class HfPerlinNoiseTerrainCfg(SubTerrainCfg):
     # A larger horizontal_scale means larger features (stretched out).
     effective_scale = self.scale * (self.resolution / self.horizontal_scale)
 
-    border_pixels = int(self.border_width / grid_spacing)
-    width_pixels = int(self.size[0] / grid_spacing)
-    length_pixels = int(self.size[1] / grid_spacing)
+    border_pixels = _num_cells(self.border_width, grid_spacing)
+    width_pixels = _num_cells(self.size[0], grid_spacing)
+    length_pixels = _num_cells(self.size[1], grid_spacing)
 
     if border_pixels > 0:
       inner_width_pixels = width_pixels - 2 * border_pixels
