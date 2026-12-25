@@ -131,6 +131,10 @@ class LiftingCommand(CommandTerm):
       )
 
 
+# Redraws per object before a placement is accepted as it is.
+_MAX_PLACEMENT_TRIES = 100
+
+
 class MultiCubeLiftingCommand(CommandTerm):
   """Selects one of N cubes as the target at each reset."""
 
@@ -217,8 +221,20 @@ class MultiCubeLiftingCommand(CommandTerm):
     r = self.cfg.object_pose_range
     lo = torch.tensor([r.x[0], r.y[0], r.z[0]], device=self.device)
     hi = torch.tensor([r.x[1], r.y[1], r.z[1]], device=self.device)
+    placed_xy: list[torch.Tensor] = []
     for cube in self.cubes:
       pos = sample_uniform(lo, hi, (n, 3), device=self.device)
+      # Redraw the cubes that land on one placed before them.
+      for _ in range(_MAX_PLACEMENT_TRIES):
+        too_close = torch.zeros(n, dtype=torch.bool, device=self.device)
+        for other_xy in placed_xy:
+          distance = torch.norm(pos[:, :2] - other_xy, dim=-1)
+          too_close |= distance < self.cfg.min_object_distance
+        if not too_close.any():
+          break
+        num_redraws = int(too_close.sum())
+        pos[too_close] = sample_uniform(lo, hi, (num_redraws, 3), device=self.device)
+      placed_xy.append(pos[:, :2].clone())
       pos = pos + self._env.scene.env_origins[env_ids]
       yaw = sample_uniform(r.yaw[0], r.yaw[1], (n,), device=self.device)
       quat = quat_from_euler_xyz(
@@ -295,6 +311,11 @@ class MultiCubeLiftingCommandCfg(CommandTermCfg):
     yaw: tuple[float, float] = (-math.pi, math.pi)
 
   object_pose_range: ObjectPoseRangeCfg = field(default_factory=ObjectPoseRangeCfg)
+
+  min_object_distance: float = 0.06
+  """Minimum horizontal distance between the centers of two objects when they are
+  placed. The default keeps 4 cm cubes apart at any yaw (their diagonal is 5.7 cm).
+  Set to 0 to sample every object independently."""
 
   def build(self, env: ManagerBasedRlEnv) -> MultiCubeLiftingCommand:
     return MultiCubeLiftingCommand(self, env)

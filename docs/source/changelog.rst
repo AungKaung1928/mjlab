@@ -144,6 +144,11 @@ Fixed
   elements when ``EntityCfg.sort_actuators=True``. Contribution by @saikishor.
 - Pinhole ray patterns created from an intrinsic matrix now respect both focal
   lengths and an off-center principal point.
+- ``MultiCubeLiftingCommand`` no longer places cubes inside each other. Every cube was
+  sampled independently, so in ``Mjlab-Multi-Cube-Seg-Yam`` about a third of the
+  resets started with overlapping cubes that the solver then pushed apart. The new
+  ``MultiCubeLiftingCommandCfg.min_object_distance`` (default 0.06 m) sets the
+  minimum distance between cube centers; 0 restores independent sampling.
 - Observations no longer read sensor data cached before the ``forward()`` at the
   end of ``step()``, which made contact observations depend on whether another
   environment reset that step. The simulation now invalidates sensor caches

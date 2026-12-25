@@ -116,3 +116,28 @@ def test_multi_cube_target_object_pos_tracks_sim_between_updates(device):
   arange = torch.arange(env.num_envs, device=device)
   expected = all_pos[term.target_selection, arange]
   assert torch.allclose(term.target_object_pos(), expected, atol=1e-6)
+
+
+def test_multi_cube_resample_keeps_cubes_apart(device):
+  """No two cubes are placed inside each other."""
+  names = ("cube0", "cube1", "cube2")
+  env = _make_env(device, names)
+  cfg = MultiCubeLiftingCommandCfg(
+    entity_names=names, resampling_time_range=(10.0, 10.0)
+  )
+  term = cfg.build(env)
+  env_ids = torch.arange(env.num_envs, device=device)
+
+  torch.manual_seed(0)
+  min_distance = float("inf")
+  for _ in range(100):
+    term.reset(env_ids=env_ids)
+    env.sim.forward()
+    xy = torch.stack([env.scene[n].data.root_link_pos_w[:, :2] for n in names])
+    for i in range(len(names)):
+      for j in range(i + 1, len(names)):
+        distance = torch.norm(xy[i] - xy[j], dim=-1).min().item()
+        min_distance = min(min_distance, distance)
+
+  # The cubes are 4 cm wide, so centers closer than their diagonal can overlap.
+  assert min_distance >= cfg.min_object_distance - 1e-6
