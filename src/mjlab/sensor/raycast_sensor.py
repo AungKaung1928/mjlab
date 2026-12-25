@@ -191,6 +191,7 @@ class PinholeCameraPatternCfg:
       Tuple of (local_offsets [N, 3], local_directions [N, 3]).
     """
     # Resolve camera parameters.
+    intrinsics = self._intrinsics
     if self._camera_name is not None:
       if mj_model is None:
         raise ValueError("MuJoCo model required when using from_mujoco_camera()")
@@ -203,11 +204,20 @@ class PinholeCameraPatternCfg:
       # 2. Physical sensor mode: sensorsize > 0, compute from focal/sensorsize
       sensorsize = mj_model.cam_sensorsize[cam_id]
       if sensorsize[0] > 0 and sensorsize[1] > 0:
-        # Physical sensor model.
-        intrinsic = mj_model.cam_intrinsic[cam_id]  # [fx, fy, cx, cy]
-        focal = intrinsic[:2]  # [fx, fy]
-        h_fov_rad = 2 * math.atan(sensorsize[0] / (2 * focal[0]))
-        v_fov_rad = 2 * math.atan(sensorsize[1] / (2 * focal[1]))
+        # Physical sensor model. MuJoCo stores the focal lengths and the principal
+        # point offset in length units; convert them to pixels. A positive offset
+        # moves the optical axis left and up in the image, as MuJoCo renders it.
+        focal_x, focal_y, principal_x, principal_y = mj_model.cam_intrinsic[cam_id]
+        pixels_per_x = width / sensorsize[0]
+        pixels_per_y = height / sensorsize[1]
+        intrinsics = (
+          float(focal_x * pixels_per_x),
+          float(focal_y * pixels_per_y),
+          float(width / 2 - principal_x * pixels_per_x),
+          float(height / 2 - principal_y * pixels_per_y),
+        )
+        h_fov_rad = 2 * math.atan(sensorsize[0] / (2 * focal_x))
+        v_fov_rad = 2 * math.atan(sensorsize[1] / (2 * focal_y))
       else:
         # Read vertical FOV directly from MuJoCo.
         v_fov_rad = math.radians(mj_model.cam_fovy[cam_id])
@@ -224,8 +234,8 @@ class PinholeCameraPatternCfg:
     # Pixel centers, row-major with row 0 at the top (MuJoCo's layout).
     cols = torch.arange(width, device=device, dtype=torch.float32) + 0.5
     rows = torch.arange(height, device=device, dtype=torch.float32) + 0.5
-    if self._intrinsics is not None:
-      fx, fy, cx, cy = self._intrinsics
+    if intrinsics is not None:
+      fx, fy, cx, cy = intrinsics
       x = (cols - cx) / fx
       y = (cy - rows) / fy
     else:

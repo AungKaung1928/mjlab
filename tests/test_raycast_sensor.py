@@ -762,6 +762,32 @@ def test_pinhole_from_mujoco_camera(device):
   assert torch.all(data.distances >= 0)  # Should hit floor
 
 
+def test_pinhole_from_mujoco_camera_uses_principal_point():
+  """An off-center principal point moves the optical axis in the ray pattern."""
+  # focalpixel=60 on a 64 x 48 image. principalpixel="9.5 5.5" puts the optical axis
+  # 9.5 pixels left of and 5.5 pixels above the image center: the center of the
+  # pixel in column 22, row 18.
+  model = mujoco.MjModel.from_xml_string("""
+    <mujoco>
+      <worldbody>
+        <camera name="cam" resolution="64 48" sensorsize="0.0064 0.0048"
+                focalpixel="60 60" principalpixel="9.5 5.5"/>
+      </worldbody>
+    </mujoco>
+  """)
+  cfg = PinholeCameraPatternCfg.from_mujoco_camera("cam")
+  _, directions = cfg.generate_rays(model, "cpu")
+  directions = directions.view(48, 64, 3)
+
+  forward = torch.tensor([0.0, 0.0, -1.0])
+  assert torch.allclose(directions[18, 22], forward, atol=1e-6)
+  # One pixel to the right is 1 / 60 off the axis; one pixel down likewise.
+  right = directions[18, 23]
+  assert torch.allclose(right[0] / -right[2], torch.tensor(1 / 60), atol=1e-6)
+  down = directions[19, 22]
+  assert torch.allclose(down[1] / -down[2], torch.tensor(-1 / 60), atol=1e-6)
+
+
 def test_pinhole_from_mujoco_camera_fovy_mode(device):
   """Verify pinhole pattern works with MuJoCo camera using fovy (not sensorsize)."""
   # XML with a camera using fovy mode (no sensorsize/focal).
